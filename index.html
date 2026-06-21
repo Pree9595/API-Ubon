@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ubon Ratchathani Weather Dashboard</title>
+    
+    <!-- Google Fonts: Prompt for Thai language -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js for the hourly graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Phosphor Icons for beautiful modern icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-main: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.8);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Prompt', sans-serif;
+        }
+
+        body {
+            /* Premium gradient background that feels alive */
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            background-size: 200% 200%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Glassmorphism utility class */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 32px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-panel:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        /* Header Section */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 8px;
+        }
+
+        .location-info h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .location-info p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin-top: 4px;
+        }
+
+        .status-badge {
+            background: rgba(46, 213, 115, 0.2);
+            color: #2ed573;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid rgba(46, 213, 115, 0.3);
+        }
+
+        .status-badge.error {
+            background: rgba(255, 71, 87, 0.2);
+            color: #ff4757;
+            border-color: rgba(255, 71, 87, 0.3);
+        }
+
+        /* Main Current Weather Display */
+        .current-weather {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .temp-display {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .temp-display .main-temp {
+            font-size: 5.5rem;
+            font-weight: 700;
+            line-height: 1;
+            margin: 16px 0;
+            text-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .metric-card i {
+            font-size: 1.8rem;
+            color: rgba(255,255,255,0.9);
+        }
+
+        .metric-label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .metric-value {
+            font-size: 1.4rem;
+            font-weight: 600;
+        }
+
+        /* Chart Section */
+        .chart-container {
+            height: 250px;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .chart-header {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Error Overlay */
+        #error-message {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        #error-message i {
+            font-size: 4rem;
+            color: #ff4757;
+            margin-bottom: 16px;
+        }
+
+        #error-message h2 {
+            margin-bottom: 8px;
+        }
+
+        #error-message p {
+            color: var(--text-muted);
+            margin-bottom: 24px;
+        }
+
+        .retry-btn {
+            background: #ffffff;
+            color: #1e3c72;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Prompt', sans-serif;
+        }
+
+        .retry-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(255,255,255,0.3);
+        }
+
+        /* Loading Skeleton Animation */
+        .loading {
+            position: relative;
+            overflow: hidden;
+            background-color: rgba(255, 255, 255, 0.1);
+            color: transparent !important;
+            border-radius: 8px;
+        }
+        
+        .loading::after {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            transform: translateX(-100%);
+            background-image: linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0) 0,
+                rgba(255, 255, 255, 0.1) 20%,
+                rgba(255, 255, 255, 0.2) 60%,
+                rgba(255, 255, 255, 0)
+            );
+            animation: shimmer 1.5s infinite;
+            content: '';
+        }
+
+        @keyframes shimmer {
+            100% { transform: translateX(100%); }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .current-weather {
+                grid-template-columns: 1fr;
+            }
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 16px;
+            }
+            .temp-display .main-temp {
+                font-size: 4.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <!-- Dashboard Header -->
+        <div class="header">
+            <div class="location-info">
+                <h1><i class="ph-fill ph-map-pin"></i> อุบลราชธานี</h1>
+                <p>Ubon Ratchathani, Thailand</p>
+            </div>
+            <div class="status-badge" id="api-status">
+                <i class="ph ph-spinner-gap ph-spin"></i> กำลังอัปเดต...
+            </div>
+        </div>
+
+        <div id="main-content">
+            <!-- Current Weather Section -->
+            <div class="glass-panel current-weather">
+                
+                <!-- Temperature Focus -->
+                <div class="temp-display">
+                    <h3 class="metric-label" style="font-size: 1.1rem; color: var(--text-main);">สภาพอากาศปัจจุบัน</h3>
+                    <div class="main-temp loading" id="val-temp">00.0°</div>
+                    <p class="metric-label" id="val-time" style="margin-top: -10px;">อัปเดตเมื่อ: --:--</p>
+                </div>
+
+                <!-- Secondary Metrics -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <i class="ph ph-drop"></i>
+                        <span class="metric-label">ความชื้นสัมพัทธ์</span>
+                        <span class="metric-value loading" id="val-humidity">--%</span>
+                    </div>
+                    <div class="metric-card">
+                        <i class="ph ph-wind"></i>
+                        <span class="metric-label">ความเร็วลม</span>
+                        <span class="metric-value loading" id="val-wind">-- km/h</span>
+                    </div>
+                    <div class="metric-card" style="grid-column: 1 / -1;">
+                        <i class="ph ph-cloud-rain"></i>
+                        <span class="metric-label">ปริมาณน้ำฝน (1 ชั่วโมงที่ผ่านมา)</span>
+                        <span class="metric-value loading" id="val-rain">-- mm</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Hourly Forecast Chart Section -->
+            <div class="glass-panel" style="margin-top: 24px;">
+                <div class="chart-header">
+                    <i class="ph ph-clock"></i> พยากรณ์อุณหภูมิล่วงหน้า 12 ชั่วโมง
+                </div>
+                <div class="chart-container">
+                    <canvas id="hourlyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error State (Hidden by default) -->
+        <div class="glass-panel" id="error-message">
+            <i class="ph ph-cloud-warning"></i>
+            <h2>เกิดข้อผิดพลาด</h2>
+            <p>ขออภัย ไม่สามารถดึงข้อมูลสภาพอากาศในขณะนี้ได้<br>โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือลองใหม่อีกครั้ง</p>
+            <button class="retry-btn" onclick="fetchWeatherData()">
+                <i class="ph ph-arrow-clockwise" style="margin-right: 6px;"></i> ลองใหม่อีกครั้ง
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // The API Endpoint URL we are discussing
+        const API_URL = "https://api.open-meteo.com/v1/forecast?latitude=15.23&longitude=104.86&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&timezone=Asia/Bangkok";
+        let tempChart = null; // Store chart instance
+
+        // Helper function to remove loading skeleton
+        function removeLoadingClass() {
+            document.querySelectorAll('.loading').forEach(el => {
+                el.classList.remove('loading');
+            });
+        }
+
+        // Helper function to add loading skeleton
+        function addLoadingClass() {
+            const elements = ['val-temp', 'val-humidity', 'val-wind', 'val-rain'];
+            elements.forEach(id => {
+                document.getElementById(id).classList.add('loading');
+                document.getElementById(id).innerText = '----';
+            });
+        }
+
+        function updateStatus(type) {
+            const statusBadge = document.getElementById('api-status');
+            if (type === 'loading') {
+                statusBadge.className = 'status-badge';
+                statusBadge.innerHTML = '<i class="ph ph-spinner-gap ph-spin"></i> กำลังอัปเดต...';
+            } else if (type === 'success') {
+                statusBadge.className = 'status-badge';
+                statusBadge.innerHTML = '<i class="ph ph-check-circle"></i> อัปเดตล่าสุดแล้ว';
+                // Automatically hide success badge after 3 seconds
+                setTimeout(() => {
+                    statusBadge.style.opacity = '0';
+                    setTimeout(() => statusBadge.style.visibility = 'hidden', 300);
+                }, 3000);
+            } else if (type === 'error') {
+                statusBadge.style.visibility = 'visible';
+                statusBadge.style.opacity = '1';
+                statusBadge.className = 'status-badge error';
+                statusBadge.innerHTML = '<i class="ph ph-warning-circle"></i> ขัดข้อง';
+            }
+        }
+
+        async function fetchWeatherData() {
+            // Reset UI States
+            document.getElementById('main-content').style.display = 'block';
+            document.getElementById('error-message').style.display = 'none';
+            addLoadingClass();
+            updateStatus('loading');
+            
+            // Bring back status badge if it was hidden
+            const statusBadge = document.getElementById('api-status');
+            statusBadge.style.visibility = 'visible';
+            statusBadge.style.opacity = '1';
+
+            try {
+                // Fetch data from Open-Meteo API
+                const response = await fetch(API_URL);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log("Weather Data:", data); // For debugging
+
+                // 1. Update Current Weather UI
+                document.getElementById('val-temp').innerText = `${data.current.temperature_2m}°`;
+                document.getElementById('val-humidity').innerText = `${data.current.relative_humidity_2m}%`;
+                document.getElementById('val-wind').innerText = `${data.current.wind_speed_10m} km/h`;
+                document.getElementById('val-rain').innerText = `${data.current.precipitation} mm`;
+                
+                // Format update time nicely
+                const updateDate = new Date(data.current.time);
+                const timeString = updateDate.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                document.getElementById('val-time').innerText = `อัปเดตล่าสุด: วันนี้ เวลา ${timeString} น.`;
+
+                // 2. Prepare Data for Hourly Chart
+                // Find the index of the current hour in the hourly array
+                const currentTime = new Date();
+                currentTime.setMinutes(0, 0, 0); // Round down to start of hour
+                
+                // We'll just take the next 12 hours starting from now
+                // Find current hour index or default to 0
+                let startIndex = data.hourly.time.findIndex(t => new Date(t) >= currentTime);
+                if (startIndex === -1) startIndex = 0;
+                
+                const next12HoursTime = data.hourly.time.slice(startIndex, startIndex + 12);
+                const next12HoursTemp = data.hourly.temperature_2m.slice(startIndex, startIndex + 12);
+
+                // Format labels (e.g., "14:00")
+                const chartLabels = next12HoursTime.map(t => {
+                    const d = new Date(t);
+                    return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                });
+
+                // 3. Render Chart
+                renderChart(chartLabels, next12HoursTemp);
+
+                // Finalize UI
+                removeLoadingClass();
+                updateStatus('success');
+
+            } catch (error) {
+                console.error("Failed to fetch weather data:", error);
+                
+                // Show Error State UI
+                document.getElementById('main-content').style.display = 'none';
+                document.getElementById('error-message').style.display = 'block';
+                updateStatus('error');
+            }
+        }
+
+        function renderChart(labels, data) {
+            const ctx = document.getElementById('hourlyChart').getContext('2d');
+            
+            // Destroy existing chart if updating
+            if (tempChart) {
+                tempChart.destroy();
+            }
+
+            // Create gradient for the line area
+            const gradient = ctx.createLinearGradient(0, 0, 0, 250);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+
+            // Chart.js Configuration
+            Chart.defaults.color = 'rgba(255, 255, 255, 0.7)';
+            Chart.defaults.font.family = "'Prompt', sans-serif";
+
+            tempChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'อุณหภูมิ (°C)',
+                        data: data,
+                        borderColor: '#ffffff',
+                        backgroundColor: gradient,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#ffffff',
+                        pointBorderColor: '#1e3c72',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        fill: true,
+                        tension: 0.4 // Smooth curves
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 12,
+                            titleFont: { size: 14, family: "'Prompt', sans-serif" },
+                            bodyFont: { size: 14, family: "'Prompt', sans-serif" },
+                            displayColors: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.parsed.y + ' °C';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                callback: function(value) { return value + '°'; },
+                                padding: 10
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { padding: 10 }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', fetchWeatherData);
+
+    </script>
+</body>
+</html>
